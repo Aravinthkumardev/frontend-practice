@@ -1,0 +1,153 @@
+<header>
+  <div><i>≡</i> Form Studio</div>
+  <small>FRONTEND PRACTICE　 /　 01</small>
+</header>
+<main>
+  <section>
+    <div>
+      <small>FORM BUILDER</small>
+      <h1>{{ title() }}</h1>
+    </div>
+    <label
+      >Load sample (resets edits)
+      <select #sample (change)="load(+sample.value)">
+        @for (item of samples; track item.title; let i = $index) {
+          <option [value]="i">{{ item.title }}</option>
+        }
+      </select></label
+    >
+  </section>
+  <div class="grid">
+    <article>
+      <section>
+        <h2>
+          Fields <em>{{ fields().length }}</em>
+        </h2>
+        <button (click)="showSchema.set(!showSchema())">
+          {{ showSchema() ? 'Edit fields' : '{ } Schema' }}
+        </button>
+      </section>
+      @if (showSchema()) {
+        <pre>{{ { title: title(), fields: fields() } | json }}</pre>
+      } @else {
+        @for (f of fields(); track f.key; let i = $index) {
+          <div class="row" [class.active]="selected() === f.key">
+            <button
+              class="summary"
+              [attr.aria-expanded]="selected() === f.key"
+              (click)="selected.set(selected() === f.key ? '' : f.key)"
+            >
+              <i>{{ i + 1 }}</i><span
+                >{{ f.label || 'Untitled' }}
+                @if (f.required) {
+                  <b>*</b>
+                }
+                @if (f.requiredIf) {
+                  <b>◇</b>
+                }</span
+              ><small>{{ f.kind }}</small
+              >{{ selected() === f.key ? '−' : '+' }}
+            </button>
+            @if (selected() === f.key) {
+              <div class="editor">
+                <label
+                  >Label<input #label [value]="f.label" (input)="edit(f, { label: label.value })"
+                /></label>
+                <label
+                  >Type<select #type [value]="f.kind" (change)="changeKind(f, $any(type.value))">
+                    @for (kind of kinds; track kind) {
+                      <option [selected]="kind === f.kind" [value]="kind">{{ kind }}</option>
+                    }
+                  </select></label
+                >
+                @if (f.kind === 'select') {
+                  <label
+                    >Options (comma separated)<input
+                      #opts
+                      [value]="f.options?.join(',')"
+                      (change)="edit(f, { options: opts.value.split(',') })"
+                  /></label>
+                }
+                <label class="check"
+                  >Always required<input
+                    type="checkbox"
+                    #req
+                    [checked]="f.required"
+                    (change)="edit(f, { required: req.checked, requiredIf: undefined })"
+                /></label>
+                @if (!f.required) {
+                  <label
+                    >Required when<select
+                      #when
+                      [value]="f.requiredIf?.key ?? ''"
+                      (change)="condition(f, when.value)"
+                    >
+                      <option value="">Optional</option>
+                      @for (s of sources(); track s.key) {
+                        @if (s.key !== f.key) {
+                          <option [selected]="s.key === f.requiredIf?.key" [value]="s.key">
+                            {{ s.label }} {{ s.kind === 'checkbox' ? 'is checked' : 'equals' }}
+                          </option>
+                        }
+                      }
+                    </select></label
+                  >
+                  @if (source(f); as s) {
+                    @if (s.kind === 'select') {
+                      <select
+                        aria-label="Trigger value"
+                        #trigger
+                        [value]="f.requiredIf?.equals"
+                        (change)="edit(f, { requiredIf: { key: s.key, equals: trigger.value } })"
+                      >
+                        @for (value of choices(s); track value) {
+                          <option [selected]="value === f.requiredIf?.equals" [value]="value">
+                            {{ value }}
+                          </option>
+                        }
+                      </select>
+                    }
+                  }
+                }
+                <section>
+                  <div>
+                    <button [disabled]="$first" (click)="move(i, -1)">↑ Up</button>
+                    <button [disabled]="$last" (click)="move(i, 1)">↓ Down</button>
+                  </div>
+                  <button class="danger" (click)="remove(f)">Remove</button>
+                </section>
+              </div>
+            }
+          </div>
+        }
+        <button class="add" (click)="add()">＋ Add field</button>
+        <p>* Required　 ◇ Conditional</p>
+      }
+    </article>
+    <article>
+      <section>
+        <h2>Live preview</h2>
+        <button (click)="form.reset()">Clear answers</button>
+      </section>
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        @for (f of fields(); track f.key) {
+          <studio-field
+            [field]="f"
+            [required]="engine.required(f)"
+            [control]="form.controls[f.key]"
+            [revision]="revision()"
+            [source]="source(f)?.label ?? ''"
+          />
+        }
+        @if (issue()) {
+          <p role="alert">{{ issue() }}</p>
+        }
+        <button class="primary" [disabled]="!!issue()">Test submission　→</button>
+        @if (result()) {
+          <p role="status">Valid response · local preview only</p>
+          <pre>{{ result() | json }}</pre>
+        }
+      </form>
+    </article>
+  </div>
+</main>
